@@ -1,0 +1,9 @@
+.env
+.bugwitness/
+runs/
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+REPORT.md
+.DS_Store

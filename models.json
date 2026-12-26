@@ -1,0 +1,21 @@
+{
+  "_comment": "Any OpenAI-compatible endpoint works. Fill usd_per_m_* from the provider's price page; cost stays unknown while they are null.",
+  "deepseek-flash": {
+    "base_url": "https://api.deepseek.com",
+    "key_env": "DEEPSEEK_API_KEY",
+    "model": "deepseek-flash",
+    "usd_per_m_input": null,
+    "usd_per_m_cached_input": null,
+    "usd_per_m_output": null,
+    "extra_body": {}
+  },
+  "deepseek-v4-pro": {
+    "base_url": "https://api.deepseek.com",
+    "key_env": "DEEPSEEK_API_KEY",
+    "model": "deepseek-v4-pro",
+    "usd_per_m_input": null,
+    "usd_per_m_cached_input": null,
+    "usd_per_m_output": null,
+    "extra_body": {}
+  }
+}

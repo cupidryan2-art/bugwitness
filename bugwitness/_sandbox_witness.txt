@@ -1,0 +1,11 @@
+"""Available inside the sandbox as `witness`. Scripts state what they saw through report()."""
+_reports = []
+
+
+def report(bug_present, expected, observed):
+    _reports.append({
+        "bug_present": bool(bug_present),
+        "expected": repr(expected)[:500],
+        "observed": repr(observed)[:500],
+    })
+    print(f"[witness] bug_present={bool(bug_present)} expected={expected!r} observed={observed!r}")

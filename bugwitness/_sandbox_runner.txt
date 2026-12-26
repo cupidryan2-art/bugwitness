@@ -1,0 +1,60 @@
+"""Runs script.py inside the sandbox and records facts about the run in witness.json."""
+import importlib
+import json
+import os
+import platform
+import runpy
+import sqlite3
+import sys
+import threading
+import traceback
+
+package, site, work = sys.argv[1], sys.argv[2], sys.argv[3]
+sys.path[:0] = [work, site]
+import witness
+
+facts = {"import_error": None, "exception": None, "reports": [], "target_calls": 0,
+         "python": platform.python_version(), "sqlite": sqlite3.sqlite_version}
+called = set()
+package_dir = os.path.join(site, package) + os.sep
+package_file = os.path.join(site, package + ".py")
+
+
+def profiler(frame, event, arg):
+    code = frame.f_code
+    # CO_OPTIMIZED (0x1) is set for functions but not for module and class bodies,
+    # so merely importing the package does not count as exercising it.
+    if event == "call" and code.co_flags & 0x1:
+        if code.co_filename.startswith(package_dir) or code.co_filename == package_file:
+            called.add((code.co_filename, code.co_firstlineno))
+
+
+exit_code = 0
+try:
+    importlib.import_module(package)
+except BaseException as ex:
+    facts["import_error"] = f"{type(ex).__name__}: {ex}"
+    traceback.print_exc()
+    exit_code = 3
+else:
+    threading.setprofile(profiler)
+    sys.setprofile(profiler)
+    try:
+        runpy.run_path(os.path.join(work, "script.py"), run_name="__main__")
+    except SystemExit as ex:
+        exit_code = ex.code if isinstance(ex.code, int) else (0 if ex.code is None else 1)
+    except BaseException as ex:
+        facts["exception"] = f"{type(ex).__name__}: {ex}"[:1000]
+        traceback.print_exc()
+        exit_code = 1
+    finally:
+        sys.setprofile(None)
+        threading.setprofile(None)
+
+facts["reports"] = witness._reports
+facts["target_calls"] = len(called)
+with open(os.path.join(work, "witness.json"), "w") as f:
+    json.dump(facts, f)
+sys.stdout.flush()
+sys.stderr.flush()
+os._exit(exit_code & 0xFF)
