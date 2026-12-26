@@ -82,6 +82,8 @@ def _validate(cases: list[Case], sandbox: Sandbox) -> int:
 def _trace(directory: Path) -> None:
     for message in json.loads((directory / "state.json").read_text())["messages"]:
         print(f"\n===== {message['role']} =====")
+        if message.get("reasoning_content"):
+            print(f"[thinking] {message['reasoning_content']}\n[/thinking]")
         if message.get("content"):
             print(message["content"])
         for call in message.get("tool_calls") or []:

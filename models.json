@@ -1,21 +1,22 @@
 {
-  "_comment": "Any OpenAI-compatible endpoint works. Fill usd_per_m_* from the provider's price page; cost stays unknown while they are null.",
+  "_comment": "Any OpenAI-compatible endpoint works. Prices are USD per million tokens; cost stays unknown while they are null.",
+  "_price_source": "https://api-docs.deepseek.com/quick_start/pricing, read 2026-12-27. These are PEAK prices (01:00-04:00 and 06:00-10:00 UTC, Monday to Friday, except Chinese public holidays). Off-peak is exactly half, so reported costs are an upper bound.",
   "deepseek-flash": {
     "base_url": "https://api.deepseek.com",
     "key_env": "DEEPSEEK_API_KEY",
     "model": "deepseek-flash",
-    "usd_per_m_input": null,
-    "usd_per_m_cached_input": null,
-    "usd_per_m_output": null,
+    "usd_per_m_input": 0.3,
+    "usd_per_m_cached_input": 0.006,
+    "usd_per_m_output": 1.2,
     "extra_body": {}
   },
   "deepseek-v4-pro": {
     "base_url": "https://api.deepseek.com",
     "key_env": "DEEPSEEK_API_KEY",
     "model": "deepseek-v4-pro",
-    "usd_per_m_input": null,
-    "usd_per_m_cached_input": null,
-    "usd_per_m_output": null,
+    "usd_per_m_input": 1.32,
+    "usd_per_m_cached_input": 0.044,
+    "usd_per_m_output": 3.96,
     "extra_body": {}
   }
 }

@@ -49,3 +49,12 @@ def test_wilson_and_cost():
     prices = {"usd_per_m_input": 1, "usd_per_m_cached_input": 0.1, "usd_per_m_output": 2}
     assert cost_usd(prices, {"input": 1_000_000, "cached": 500_000, "output": 500_000}) == 1.55
     assert cost_usd({}, {"input": 1, "cached": 0, "output": 1}) is None
+
+
+def test_trace_shows_the_reasoning(tmp_path, capsys):
+    import json
+    from bugwitness.cli import _trace
+    (tmp_path / "state.json").write_text(json.dumps({"messages": [
+        {"role": "assistant", "content": None, "reasoning_content": "it does not happen here"}]}))
+    _trace(tmp_path)
+    assert "it does not happen here" in capsys.readouterr().out
