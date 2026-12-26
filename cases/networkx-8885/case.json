@@ -1,0 +1,13 @@
+{
+  "id": "networkx-8885",
+  "repo": "https://github.com/networkx/networkx.git",
+  "package": "networkx",
+  "distribution": "networkx",
+  "title": "ISMAGS raises ValueError if no nodes are compatible",
+  "body": "### Current Behavior\n\nHi!\nIf I do something silly, and ask ismags for the largest common subgraph between a graph and subgraph that have no compatible nodes due to attribute mismatches, I get presented with a fairly gnarly ValueError:\n\n```py\ngraph = nx.Graph()\ngraph.add_nodes_from([0])\n\nsubgraph = nx.Graph()\nsubgraph.add_nodes_from({0: {'attr1': 0}}.items())\n\nnode_match = nx.isomorphism.categorical_node_match(['attr1'], [None])\n\nismags = nx.algorithms.isomorphism.ISMAGS(graph, subgraph, node_match=node_match)\nsymmetric = list(ismags.largest_common_subgraph(False))\n```\nGives:\n```\nTraceback (most recent call last):\n  File \"/homes/peterkroon/Documents/vermouth-martinize/derp/ismags_mess.py\", line 42, in <module>\n    symmetric = list(ismags.largest_common_subgraph(False))\n  File \"/homes/peterkroon/Documents/networkx/networkx/algorithms/isomorphism/ismags.py\", line 842, in largest_common_subgraph\n    yield from self._largest_common_subgraph(\n        candidate_sets, constraints, to_be_mapped\n    )\n  File \"/homes/peterkroon/Documents/networkx/networkx/algorithms/isomorphism/ismags.py\", line 1271, in _largest_common_subgraph\n    next_sgn = min(nodes, key=lambda n: min(len(x) for x in candidates[n]))\nValueError: min() iterable argument is empty\n\n```\n\n<!--- Tell us what happens instead of the expected behavior -->\n\n### Expected Behavior\nI would prefer an empty dict as answer\n<!--- Tell us what should happen -->\n\n### Environment\n\n<!--- Please provide details about your local environment -->\nNetworkX version: master branch (8e0b38e1a11335f07db13a13a6a5955eecf33408)\n\n",
+  "buggy_ref": "c94928ed94899033126c9d47f797a1f698584b20~1",
+  "fixed_ref": "c94928ed94899033126c9d47f797a1f698584b20",
+  "issue_url": "https://github.com/networkx/networkx/issues/8885",
+  "issue_created_at": "2026-09-01T14:12:45Z",
+  "body_source": "github-api"
+}

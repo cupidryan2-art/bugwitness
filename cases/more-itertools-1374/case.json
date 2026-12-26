@@ -1,0 +1,13 @@
+{
+  "id": "more-itertools-1374",
+  "repo": "https://github.com/more-itertools/more-itertools.git",
+  "package": "more_itertools",
+  "distribution": "more-itertools",
+  "title": "Slicing seekable.elements() raises TypeError with a bounded cache",
+  "body": "`seekable.elements()` returns a `SequenceView`, which documents slice access. Adding a cache limit breaks that access even for items still in the cache.\n\n```python\nfrom more_itertools import seekable\n\nit = seekable(range(4), maxlen=3)\nlist(it)\nhistory = it.elements()\nprint(list(history))  # [1, 2, 3]\nprint(history[1:])    # TypeError: sequence index must be integer, not 'slice'\n```\n\nI expected the last line to return `[2, 3]`. The bounded cache uses a deque, and the view forwards the slice directly to it. Reproduced on master with Python 3.14.7.\r\n",
+  "buggy_ref": "5427503d0d3e9d2cfe839c90942d9d1fe3ebc0e0~1",
+  "fixed_ref": "5427503d0d3e9d2cfe839c90942d9d1fe3ebc0e0",
+  "issue_url": "https://github.com/more-itertools/more-itertools/issues/1374",
+  "issue_created_at": "2026-11-28T16:29:24Z",
+  "body_source": "github-api"
+}

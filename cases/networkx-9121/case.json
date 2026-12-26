@@ -1,0 +1,13 @@
+{
+  "id": "networkx-9121",
+  "repo": "https://github.com/networkx/networkx.git",
+  "package": "networkx",
+  "distribution": "networkx",
+  "title": "find_negative_cycle raises AttributeError for a single-node graph with a negative self-loop",
+  "body": "### Current Behavior\n\n`nx.find_negative_cycle()` raises an `AttributeError` when called\non a directed graph containing a single node with a negative self-loop.\n\n```text\nAttributeError: 'int' object has no attribute 'get'\n```\n\n### Expected Behavior\n\n`nx.find_negative_cycle(G, 0)` should return `[0, 0]`, since a\nnegative self-loop is a valid negative cycle.\n\n### Steps to Reproduce\n\n```python\nimport networkx as nx\n\nG = nx.DiGraph()\nG.add_edge(0, 0, weight=-1)\n\nprint(nx.find_negative_cycle(G, 0))\n```\n\n### Environment\n\n- Python version: 3.12.0\n- NetworkX version: 3.7.1rc0.dev0\n\n### Additional context\n\nAdding an isolated node to the same graph makes the function\nreturn `[0, 0]` as expected.\n\nThe issue appears to originate from the call to `weight(G, v, v)`\nin `networkx/algorithms/shortest_paths/weighted.py`. The weight\nfunction expects the two edge endpoints and an edge attribute\ndictionary, but receives a node label as its third argument.\n\nI have identified a potential fix and verified it locally with a\nregression test. I would be happy to submit a PR addressing this issue.",
+  "buggy_ref": "c70ef2a552438ab2b6af2749cb42f4897f459fe9~1",
+  "fixed_ref": "c70ef2a552438ab2b6af2749cb42f4897f459fe9",
+  "issue_url": "https://github.com/networkx/networkx/issues/9121",
+  "issue_created_at": "2026-12-14T15:38:19Z",
+  "body_source": "github-api"
+}

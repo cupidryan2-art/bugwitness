@@ -1,0 +1,13 @@
+{
+  "id": "more-itertools-1268",
+  "repo": "https://github.com/more-itertools/more-itertools.git",
+  "package": "more_itertools",
+  "distribution": "more-itertools",
+  "title": "seekable(..., maxlen=0): peek() and bool() drop items",
+  "body": "`seekable(..., maxlen=0)` is supposed to disable the history cache (`elements()` stays empty) while still iterating the source. `peek()` and `bool()` (which calls `peek()`) currently consume an item that they cannot put back, because a `deque(maxlen=0)` discards on append.\n\n```python\nfrom more_itertools import seekable\n\ns = seekable([10, 20, 30], maxlen=0)\ns.peek()\nlist(s)  # [20, 30]  — 10 is gone\n\ns = seekable([10, 20, 30], maxlen=0)\nbool(s)  # True\nlist(s)  # [20, 30]  — 10 is gone\n```\n\nDefault `maxlen=None` is fine (`peek` is stable; `bool` does not consume). `test_maxlen_zero` only checks `list(s)` and does not cover peek/truthiness.\n\nHappy to send a PR.",
+  "buggy_ref": "b5e3886a37209bb880f17d82fbf4ba00ece0e41e~1",
+  "fixed_ref": "b5e3886a37209bb880f17d82fbf4ba00ece0e41e",
+  "issue_url": "https://github.com/more-itertools/more-itertools/issues/1268",
+  "issue_created_at": "2026-09-09T14:10:51Z",
+  "body_source": "github-api"
+}

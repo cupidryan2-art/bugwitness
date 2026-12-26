@@ -1,0 +1,13 @@
+{
+  "id": "lark-1618",
+  "repo": "https://github.com/lark-parser/lark.git",
+  "package": "lark",
+  "distribution": "lark",
+  "title": "Bug in lexer_callbacks, causing some callbacks to be skipped in some grammars",
+  "body": "## Bug description\n\nWhen two or more terminals each have both an `UnlessCallback` (they absorb a\nsame-priority keyword literal) **and** a `lexer_callbacks` entry, every user\ncallback except the last one silently never fires. The tokens themselves lex\ncorrectly, so nothing surfaces the drop.\n\n\n## Reproduce \n```python\nfrom lark import Lark\n\nfired = []\np = Lark(r'''\n    start: (A | B | AKW | BKW)+\n    A: /[a-z]+/\n    B: /[0-9]+/\n    AKW: \"foo\"\n    BKW: \"123\"\n    %ignore \" \"\n''', parser='lalr', lexer='basic',\n    lexer_callbacks={'A': lambda t: fired.append('A') or t,\n                     'B': lambda t: fired.append('B') or t})\n\nlist(p.lex(\"bar 456\"))\nprint(fired)   # actual: ['B']  — expected: ['A', 'B']\n```\n\n`\"bar\"` lexes as `A` and is never re-typed, yet the `A` callback doesn't run.\n\n## Cause\n\n`_build_scanner` creates each `CallChain` gate inside the loop over\n`user_callbacks`:\n\n```python\nself.callback[type_] = CallChain(self.callback[type_], f,\n                                 lambda t: t.type == type_)\n```\n\nThe lambda closes over the loop **variable** `type_` and only reads it when\ncalled — during lexing, after the loop has finished — so every gate compares\nagainst the *last* terminal's name. In the example above, `A`'s gate asks\n`t.type == \"B\"`.\n\nFix can be a simple one-line. I will create a PR soon, but meanwhile, this issue documents it.",
+  "buggy_ref": "332acf8982f1320a0b29a7c074e0da29a6d32b98~1",
+  "fixed_ref": "332acf8982f1320a0b29a7c074e0da29a6d32b98",
+  "issue_url": "https://github.com/lark-parser/lark/issues/1618",
+  "issue_created_at": "2026-07-06T22:35:17Z",
+  "body_source": "github-api"
+}

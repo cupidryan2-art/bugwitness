@@ -1,0 +1,13 @@
+{
+  "id": "sqlite-utils-1046",
+  "repo": "https://github.com/simonw/sqlite-utils.git",
+  "package": "sqlite_utils",
+  "distribution": "sqlite-utils",
+  "title": "add_foreign_keys() silently ignores one-shot iterators and generators",
+  "body": "`Database.add_foreign_keys()` accepts `Iterable[ForeignKey | ForeignKeyTuple]`, but a one-shot iterator or generator silently creates no constraints. The initial `all(...)` validation exhausts the iterable before the loop that collects constraints.\n\nReproduced on main at `024097b465128c28b87a114fff6aee88ffecb116`, Windows, Python 3.12.9 / SQLite 3.45.3:\n\n```python\nfrom sqlite_utils import Database\n\ndb = Database(memory=True)\ndb.execute(\"PRAGMA foreign_keys = ON\")\ndb[\"authors\"].insert({\"id\": 1}, pk=\"id\")\ndb[\"books\"].insert({\"title\": \"Valid\", \"author_id\": 1})\ndb.add_foreign_keys(iter([(\"books\", \"author_id\", \"authors\", \"id\")]))\nprint(db[\"books\"].foreign_keys)  # []\ndb[\"books\"].insert({\"title\": \"Orphan\", \"author_id\": 999})  # succeeds\n```\n\nExpected: the foreign key is created and the orphan insert raises `sqlite3.IntegrityError: FOREIGN KEY constraint failed`, just as passing the same definitions in a list does. A generator expression has the same failure as `iter(...)`.\n\nAI-assisted diagnosis and reproduction using OpenCode (GPT-6.1 Sol).\n",
+  "buggy_ref": "9b3d3f665ffee779b4cf0f3c67bd231514277ed1~1",
+  "fixed_ref": "9b3d3f665ffee779b4cf0f3c67bd231514277ed1",
+  "issue_url": "https://github.com/simonw/sqlite-utils/issues/1046",
+  "issue_created_at": "2026-12-12T12:33:57Z",
+  "body_source": "github-api"
+}

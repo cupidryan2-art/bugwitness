@@ -1,0 +1,13 @@
+{
+  "id": "sqlite-utils-984",
+  "repo": "https://github.com/simonw/sqlite-utils.git",
+  "package": "sqlite_utils",
+  "distribution": "sqlite-utils",
+  "title": "Full-text index detection mishandles double quotes in table names",
+  "body": "`detect_fts()` does not escape double quotes in the `content=` identifier when matching the stored schema. A valid table name containing `\"` can therefore make an existing FTS index invisible:\n\n```python\nfrom sqlite_utils import Database\n\ndb = Database(memory=True)\ntable = db['has\"quote'].insert({\"title\": \"Hello\"})\ntable.enable_fts([\"title\"])\n\nprint(table.detect_fts())  # None\nlist(table.search(\"Hello\"))\n# ValueError: Full-text search is not configured for table 'has\"quote'\n```\n\nThe stored schema contains `content=\"has\"\"quote\"`, but the detection pattern looks for `content=\"has\"quote\"`.\n\nThere is also a wrong-match case: if `trailing\"extra` has an FTS index created before `trailing\"`, detection on `trailing\"` selects the other table's index. This affects search and index removal.\n\nReproduced on current main with SQLite 3.53.1, using both FTS4 and FTS5. Detection should return the table's own index for these valid names, while preserving the existing escaping for `%`, `_`, and backslashes.\n",
+  "buggy_ref": "0ad1dccbb5b206b32a7e5ec7943b97b6683da5cf~1",
+  "fixed_ref": "0ad1dccbb5b206b32a7e5ec7943b97b6683da5cf",
+  "issue_url": "https://github.com/simonw/sqlite-utils/issues/984",
+  "issue_created_at": "2026-12-02T05:55:16Z",
+  "body_source": "github-api"
+}

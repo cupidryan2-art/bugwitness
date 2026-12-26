@@ -1,0 +1,13 @@
+{
+  "id": "sqlite-utils-997",
+  "repo": "https://github.com/simonw/sqlite-utils.git",
+  "package": "sqlite_utils",
+  "distribution": "sqlite-utils",
+  "title": "insert_all() with list rows and hash_id= stores values in the wrong columns",
+  "body": "`table.insert_all()` and `table.upsert_all()` accept rows as lists or tuples, with the column names first. With `hash_id=` or `hash_id_columns=`, no hash is computed and each value is stored one column to the left. This reproduces with sqlite-utils 4.2.2 and on `main` at `ced72c7`:\n\n```python\nfrom sqlite_utils import Database\n\ndb = Database(memory=True)\ndogs = db[\"dogs\"]\ndogs.insert_all([[\"name\", \"twitter\"], [\"Cleo\", \"cleopaws\"]], hash_id=\"id\")\nprint(list(dogs.rows))\nprint(dogs.last_pk)\n```\n\nActual output:\n\n```\n[{'id': 'Cleo', 'name': 'cleopaws', 'twitter': None}]\nCleo\n```\n\nExpected output, the same as for `dogs.insert_all([{\"name\": \"Cleo\", \"twitter\": \"cleopaws\"}], hash_id=\"id\")`. The hash matches the example in the [`hash_id` documentation](https://sqlite-utils.datasette.io/en/stable/python-api.html#python-api-hash):\n\n```\n[{'id': 'f501265970505d9825d8d9f590bfab3519fb20b1', 'name': 'Cleo', 'twitter': 'cleopaws'}]\nf501265970505d9825d8d9f590bfab3519fb20b1\n```\n\nRows that start with the same value get the same `id`. The second such row raises `sqlite3.IntegrityError: UNIQUE constraint failed: dogs.id`, and with `ignore=True` it is skipped without an error. `upsert_all()` stores the same shifted values. After a single-row upsert, `last_pk` is `None` (with `use_old_upsert=True` it is the row's first value).\n",
+  "buggy_ref": "f0fb6ebae3cb9eb1ac4789ab0a2534383c56c3e9~1",
+  "fixed_ref": "f0fb6ebae3cb9eb1ac4789ab0a2534383c56c3e9",
+  "issue_url": "https://github.com/simonw/sqlite-utils/issues/997",
+  "issue_created_at": "2026-12-05T00:34:15Z",
+  "body_source": "github-api"
+}
