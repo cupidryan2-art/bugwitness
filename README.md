@@ -4,7 +4,7 @@ Give it a GitHub issue. An agent tries to reproduce the bug in a sandbox, and an
 
 It is also an experiment platform. The question: when an agent wrongly reports "reproduced", is that mostly decided by the model or by the harness around it?
 
-No experiment results are published here yet.
+First results (240 runs, two DeepSeek models, 20 issues): with a free choice of verdict, models wrongly claimed "reproduced" in at most 1 of 20 runs per cell, and every such case came from one issue whose upstream fix was incomplete. By the rule fixed beforehand, the experiment stops here. Details and limits, in Chinese: [docs/RESULTS.md](docs/RESULTS.md).
 
 ## The problem it solves
 
