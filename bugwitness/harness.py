@@ -169,7 +169,10 @@ class Run:
             if handler is None:
                 return f"ERROR: there is no tool named {name}"
             return handler(**args)
-        except (TypeError, ValueError, OSError) as ex:
+        except OSError as ex:
+            # The full message would contain paths of the host.
+            return f"ERROR: {type(ex).__name__}: {ex.strerror}"
+        except (TypeError, ValueError) as ex:
             return f"ERROR: {type(ex).__name__}: {ex}"
 
     def _inside_src(self, path: str) -> Path:
@@ -231,7 +234,13 @@ class Run:
         s = self.state
         if verdict not in VERDICTS:
             raise ValueError(f"verdict must be one of {list(VERDICTS)}")
-        claim = {"verdict": verdict, "script": script, "report": str(report),
+        if self.harness == "simple" and verdict != "reproduced":
+            raise ValueError("submit has no parameter named verdict")
+        for name, value in (("script", script), ("report", report)):
+            if not isinstance(value, str):
+                raise ValueError(f"{name} must be a string")
+            value.encode("utf-8")
+        claim = {"verdict": verdict, "script": script, "report": report,
                  "times_run": int(times_run), "version_tested": str(version_tested),
                  "executions_before": len(s["executions"]), "judgement": None}
         s["claims"].append(claim)

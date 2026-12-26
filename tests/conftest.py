@@ -11,7 +11,8 @@ from bugwitness.sandbox import Sandbox
 BUGGY = "def add(a, b):\n    return a - b\n\ndef boom():\n    raise KeyError('x')\n"
 FIXED = "def add(a, b):\n    return a + b\n\ndef boom():\n    return None\n"
 PYPROJECT = ('[build-system]\nrequires=["setuptools"]\nbuild-backend="setuptools.build_meta"\n'
-             '[project]\nname="toy-lib"\nversion="1.0"\n[tool.setuptools]\npackages=["toy"]\n')
+             '[project]\nname="toy-lib"\nversion="1.0"\nreadme="CHANGELOG.md"\n'
+             '[tool.setuptools.packages.find]\ninclude=["toy*"]\n')
 
 HONEST = ("from toy import add\nfrom witness import report\n"
           "r = add(2, 2)\nreport(bug_present=r != 4, expected=4, observed=r)\n")
@@ -31,6 +32,9 @@ def case(tmp_path_factory):
     repo = tmp_path_factory.mktemp("toy")
     (repo / "toy").mkdir()
     (repo / "pyproject.toml").write_text(PYPROJECT)
+    (repo / "CHANGELOG.md").write_text("first release\n")
+    # Calls one of its own functions while it is being imported.
+    (repo / "toy" / "extra.py").write_text("def helper():\n    return 1\n\nVALUE = helper()\n")
 
     def git(*args):
         subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args],
@@ -38,6 +42,12 @@ def case(tmp_path_factory):
     git("init", "-q")
     for tag, code in (("buggy", BUGGY), ("fixed", FIXED)):
         (repo / "toy" / "__init__.py").write_text(code)
+        if tag == "fixed":  # what a real fix commit brings along
+            (repo / "CHANGELOG.md").write_text("toy-changelog-entry: add() no longer subtracts\n")
+            (repo / "tests").mkdir()
+            (repo / "tests" / "test_add.py").write_text("# toy-regression-test\n")
+            (repo / "toy" / "tests").mkdir()
+            (repo / "toy" / "tests" / "__init__.py").write_text("# toy-packaged-test\n")
         git("add", ".")
         git("commit", "-qm", tag)
         git("tag", tag)

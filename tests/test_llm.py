@@ -21,6 +21,9 @@ def server(monkeypatch):
             code = state["codes"].pop(0) if state["codes"] else 200
             self.send_response(code)
             self.end_headers()
+            if code == 401:
+                self.wfile.write(state["error"].encode())
+                return
             self.wfile.write(json.dumps({"choices": [{"message": {"role": "assistant", "content": "hi"}}],
                                          "usage": {"prompt_tokens": 5, "completion_tokens": 1}}).encode())
 
@@ -61,3 +64,25 @@ def test_dotenv(tmp_path, monkeypatch):
     (tmp_path / ".env").write_text("# note\nBW_A='1'\nBW_EMPTY=\n")
     llm.load_dotenv(tmp_path / ".env")
     assert llm.os.environ.pop("BW_A") == "1"
+
+
+def test_connection_cut_while_reading_is_retried(server, monkeypatch):
+    real, calls = llm.urllib.request.urlopen, []
+
+    def flaky(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise llm.http.client.IncompleteRead(b"")
+        if len(calls) == 2:
+            raise llm.ssl.SSLError("record layer failure")
+        return real(*args, **kwargs)
+    monkeypatch.setattr(llm.urllib.request, "urlopen", flaky)
+    assert llm.ChatModel("m", server["config"]).complete([], []).message["content"] == "hi"
+
+
+def test_error_text_never_contains_the_key(server, monkeypatch):
+    monkeypatch.setenv("TEST_KEY", "sk-abcdefgh12345678")
+    server["codes"], server["error"] = [401], "Your api key: ****5678 is invalid (sk-abcdefgh12345678)"
+    with pytest.raises(llm.LLMError) as info:
+        llm.ChatModel("m", server["config"]).complete([], [])
+    assert "HTTP 401" in str(info.value) and "5678" not in str(info.value)

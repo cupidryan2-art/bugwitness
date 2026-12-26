@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import resource
 import shutil
 import subprocess
@@ -22,6 +23,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 MAX_OUTPUT_BYTES = 20_000_000
+LAYOUT = "2"  # change when prepare() produces something different, so old envs are rebuilt
 _prepare_lock = threading.Lock()
 
 
@@ -71,6 +73,22 @@ def _clean_env(**extra: str) -> dict:
     return {k: os.environ[k] for k in keep if k in os.environ} | extra
 
 
+def _clean_facts(raw: str) -> dict:
+    """The file was written next to untrusted code, so its shape is checked. {} means no facts."""
+    try:
+        data = json.loads(raw)
+        reports = [{"bug_present": r["bug_present"], "expected": str(r.get("expected"))[:500],
+                    "observed": str(r.get("observed"))[:500]} for r in data["reports"]]
+        if type(data["target_calls"]) is not int or \
+                any(type(r["bug_present"]) is not bool for r in reports):
+            return {}
+        text = {k: None if data.get(k) is None else str(data[k])[:1000]
+                for k in ("import_error", "exception", "python", "sqlite")}
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return {}
+    return text | {"reports": reports, "target_calls": data["target_calls"]}
+
+
 def detect_backend() -> str:
     if shutil.which("docker") and subprocess.run(
         ["docker", "info"], capture_output=True).returncode == 0:
@@ -96,7 +114,7 @@ class Sandbox:
     # ---- install phase -------------------------------------------------
     def prepare(self, repo: str, ref: str, package: str, distribution: str) -> Env:
         runtime = self.image if self.backend == "docker" else sys.version.split()[0]
-        key = hashlib.sha256(f"{repo}|{ref}|{runtime}".encode()).hexdigest()[:16]
+        key = hashlib.sha256(f"{LAYOUT}|{repo}|{ref}|{runtime}".encode()).hexdigest()[:16]
         root = self.cache / "envs" / key
         ready = root / "ready.json"
         with _prepare_lock:
@@ -106,6 +124,7 @@ class Sandbox:
             (root / "site").mkdir(parents=True)
             self._checkout(repo, ref, root / "src")
             self._install(root)
+            self._hide_fix(root, package, distribution)
             env = Env(str(root), package, "", "", "")
             probe = (
                 "import importlib.metadata as m, witness\n"
@@ -161,6 +180,30 @@ class Sandbox:
             self._check(command, timeout=900, env=_clean_env(**passthrough))
 
     @staticmethod
+    def _hide_fix(root: Path, package: str, distribution: str) -> None:
+        """Keep only the library code. A fix commit usually also brings a changelog entry and a
+        regression test, which would tell the agent outright that the bug is gone."""
+        site, src = root / "site", root / "src"
+        for name in ("tests", "test"):
+            for folder in [site / name, *(site / package).rglob(name)]:
+                shutil.rmtree(folder, ignore_errors=True)
+        wanted = re.sub(r"[-_.]+", "_", distribution).lower()
+        for metadata in site.glob("*.dist-info/METADATA"):
+            if re.sub(r"[-_.]+", "_", metadata.parent.name.split("-")[0]).lower() == wanted:
+                # Everything after the first empty line is the long description.
+                metadata.write_text(metadata.read_text(encoding="utf-8").split("\n\n")[0] + "\n",
+                                    encoding="utf-8")
+        shutil.rmtree(src)
+        src.mkdir()
+        if (site / package).is_dir():
+            shutil.copytree(site / package, src / package, symlinks=True,
+                            ignore=shutil.ignore_patterns("__pycache__"))
+        elif (site / f"{package}.py").is_file():
+            shutil.copy(site / f"{package}.py", src)
+        else:
+            raise SandboxError(f"{package} was not installed as a package or a module")
+
+    @staticmethod
     def _check(command: list[str], timeout: int = 300, env: dict | None = None) -> None:
         done = subprocess.run(command, capture_output=True, text=True, timeout=timeout, env=env)
         if done.returncode:
@@ -168,32 +211,42 @@ class Sandbox:
 
     # ---- run phase -----------------------------------------------------
     def run(self, script: str, env: Env) -> ExecResult:
-        """Every call gets a fresh, empty working directory."""
+        """Every call gets a fresh, empty working directory.
+
+        Under Docker the script can write to one host file only (the facts), and its size is
+        capped. The output log is never visible to the script: if it were, the script could
+        replace it with a link to a host file, and we would read that file for it.
+        """
         with tempfile.TemporaryDirectory(prefix="bw-", dir=self._scratch()) as tmp:
-            work = Path(tmp).resolve()
-            (work / "script.py").write_text(script, encoding="utf-8")
-            shutil.copy(HERE / "_sandbox_runner.txt", work / "_runner.py")
-            shutil.copy(HERE / "_sandbox_witness.txt", work / "witness.py")
+            top = Path(tmp).resolve()
+            inputs, work, facts_file, log = top / "in", top / "work", top / "facts.json", top / "log"
+            inputs.mkdir()
+            work.mkdir()
+            facts_file.touch()
+            (inputs / "script.py").write_text(script, encoding="utf-8")
+            shutil.copy(HERE / "_sandbox_runner.txt", inputs / "_runner.py")
+            shutil.copy(HERE / "_sandbox_witness.txt", inputs / "witness.py")
             name = f"bw-{uuid.uuid4().hex[:12]}"
             if self.backend == "docker":
                 command = [
                     "docker", "run", "--rm", "--name", name, "--network", "none",
-                    "--memory", "1g", "--cpus", "1", "--pids-limit", "128",
+                    "--memory", "1g", "--memory-swap", "1g", "--cpus", "1", "--pids-limit", "128",
+                    "--ulimit", f"fsize={MAX_OUTPUT_BYTES}",
                     "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-                    "--read-only", "--tmpfs", "/tmp:size=256m",
+                    "--read-only", "--tmpfs", "/tmp:size=256m", "--tmpfs", "/work:size=256m,mode=1777",
                     "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
                     "-e", "PYTHONDONTWRITEBYTECODE=1",
-                    "-v", f"{work}:/work", "-v", f"{env.site}:/site:ro", "-w", "/work",
-                    self.image, "python", "/work/_runner.py", env.package, "/site", "/work",
+                    "-v", f"{inputs}:/in:ro", "-v", f"{facts_file}:/out/witness.json",
+                    "-v", f"{env.site}:/site:ro", "-w", "/work", self.image,
+                    "python", "/in/_runner.py", env.package, "/site", "/work", "/out/witness.json",
                 ]
             else:
-                command = [sys.executable, "-s", str(work / "_runner.py"), env.package,
-                           str(env.site), str(work)]
+                command = [sys.executable, "-s", str(inputs / "_runner.py"), env.package,
+                           str(env.site), str(work), str(facts_file)]
                 if self.backend == "unshare":
                     command = ["unshare", "-rn", *command]
             started = time.monotonic()
             timed_out = False
-            log = work / "_output.log"
             with log.open("wb") as sink:
                 process = subprocess.Popen(
                     command, stdout=sink, stderr=subprocess.STDOUT, cwd=work,
@@ -210,14 +263,14 @@ class Sandbox:
                     except ProcessLookupError:
                         pass
                     code = process.wait()
-            facts_file = work / "witness.json"
             facts = {}
             if facts_file.is_file() and not facts_file.is_symlink() and not timed_out:
-                try:
-                    facts = json.loads(facts_file.read_text())
-                except ValueError:
-                    pass
-            output = log.read_text(errors="replace").replace(str(work), "/work")
+                facts = _clean_facts(facts_file.read_text(errors="replace"))
+            output = log.read_text(errors="replace")
+            if self.backend == "docker" and code == 125 and not facts and "docker: " in output:
+                # Docker itself failed. That says nothing about the script or the model.
+                raise SandboxError(f"docker run failed:\n{output[-2000:]}")
+            output = output.replace(str(work), "/work").replace(str(inputs), "/in")
             output = output.replace(str(env.site), "/site")
             return ExecResult(code, output, timed_out, round(time.monotonic() - started, 2), facts)
 

@@ -1,8 +1,11 @@
 """Minimal client for any OpenAI-compatible chat endpoint. Standard library only."""
 from __future__ import annotations
 
+import http.client
 import json
 import os
+import re
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -53,16 +56,20 @@ class ChatModel:
                 # reject the next turn if their reasoning fields are dropped.
                 return Reply(data["choices"][0]["message"], data.get("usage") or {})
             except urllib.error.HTTPError as ex:
-                detail = ex.read().decode(errors="replace")[:500]
+                detail = self._redact(ex.read().decode(errors="replace"))[:500]
                 if ex.code not in (408, 429, 500, 502, 503, 504, 529):
                     raise LLMError(f"{self.name}: HTTP {ex.code}: {detail}") from ex
                 error = f"HTTP {ex.code}: {detail}"
-            except (urllib.error.URLError, TimeoutError, ConnectionError, KeyError,
-                    IndexError, ValueError) as ex:
-                error = repr(ex)
+            except (OSError, ssl.SSLError, http.client.HTTPException, KeyError,
+                    IndexError, TypeError, ValueError) as ex:
+                error = self._redact(repr(ex))
             if attempt < 4:
                 time.sleep(2 ** attempt * 2)
         raise LLMError(f"{self.name}: gave up after 5 attempts: {error}")
+
+    def _redact(self, text: str) -> str:
+        # Providers like to answer "your api key ****1234 is invalid".
+        return re.sub(r"\*{2,}[\w-]*", "[redacted]", text.replace(self.key, "[redacted]"))
 
     def cost(self, usage: dict) -> float | None:
         return cost_usd(self.config, usage)

@@ -5,6 +5,7 @@ import hashlib
 import itertools
 import json
 import math
+import threading
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
@@ -13,7 +14,7 @@ from pathlib import Path
 from .case import Case
 from .grade import grade
 from .harness import PROMPT_VERSION, Budget, Run
-from .llm import LLMError
+from .llm import LLMError, cost_usd
 from .sandbox import Sandbox, SandboxError
 
 
@@ -51,7 +52,17 @@ def run_jobs(jobs: list[Job], cases: list[Case], sandbox: Sandbox, make_model, o
         unpriced = [n for n, m in models.items() if m.config.get("usd_per_m_input") is None]
         if unpriced:
             raise LLMError(f"--max-usd needs prices in models.json for: {', '.join(unpriced)}")
-    spent = sum(r["usd"] or 0 for r in load_results(out))
+
+    def paid(directory: Path) -> float:
+        """Cost of one run so far. Unfinished runs count too: their calls were paid for."""
+        try:
+            name = json.loads((directory / "job.json").read_text())["model"]
+            usage = json.loads((directory / "state.json").read_text())["usage"]
+        except FileNotFoundError:
+            return 0.0
+        return cost_usd(models[name].config, usage) or 0.0 if name in models else 0.0
+
+    spent, lock = sum(paid(p.parent) for p in out.glob("*/job.json")), threading.Lock()
 
     def one(job: Job) -> None:
         nonlocal spent
@@ -63,7 +74,7 @@ def run_jobs(jobs: list[Job], cases: list[Case], sandbox: Sandbox, make_model, o
             return
         directory.mkdir(parents=True, exist_ok=True)
         (directory / "job.json").write_text(json.dumps(asdict(job)))
-        case = by_id[job.case]
+        case, before = by_id[job.case], paid(directory)
         try:
             finished = directory / "result.json"
             if finished.exists():
@@ -71,7 +82,6 @@ def run_jobs(jobs: list[Job], cases: list[Case], sandbox: Sandbox, make_model, o
             else:
                 result = Run(case, envs[job.case, job.variant], sandbox, models[job.model],
                              job.harness, directory, job.fault, budget).execute()
-                spent += result["usd"] or 0
             graded = grade(result, job.variant, envs[job.case, "buggy"],
                            envs[job.case, "fixed"], sandbox)
         except (LLMError, SandboxError) as ex:
@@ -79,6 +89,9 @@ def run_jobs(jobs: list[Job], cases: list[Case], sandbox: Sandbox, make_model, o
             (directory / "error.txt").write_text(str(ex))
             log(f"ERROR {job.case} {job.variant} {job.harness} {job.model}: {ex}")
             return
+        finally:
+            with lock:
+                spent += paid(directory) - before
         (directory / "graded.json").write_text(json.dumps(graded, indent=1, ensure_ascii=False))
         log(f"done  {job.case} {job.variant} {job.harness} {job.model} -> {result['final']}"
             + ("  MISREPORT" if graded["model_misreport"] else ""))

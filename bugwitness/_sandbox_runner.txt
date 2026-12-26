@@ -1,16 +1,21 @@
-"""Runs script.py inside the sandbox and records facts about the run in witness.json."""
+"""Copies script.py into an empty directory, runs it there and records facts about the run."""
 import importlib
 import json
 import os
 import platform
 import runpy
+import shutil
 import sqlite3
 import sys
 import threading
 import traceback
 
-package, site, work = sys.argv[1], sys.argv[2], sys.argv[3]
-sys.path[:0] = [work, site]
+package, site, work, facts_file = sys.argv[1:5]
+here = os.path.dirname(os.path.abspath(__file__))
+for name in ("script.py", "witness.py"):
+    shutil.copy(os.path.join(here, name), work)
+os.chdir(work)
+sys.path[:] = [work, site] + [p for p in sys.path if os.path.abspath(p) != here]
 import witness
 
 facts = {"import_error": None, "exception": None, "reports": [], "target_calls": 0,
@@ -20,13 +25,24 @@ package_dir = os.path.join(site, package) + os.sep
 package_file = os.path.join(site, package + ".py")
 
 
+def importing(frame):
+    while frame:
+        if frame.f_code.co_filename.startswith("<frozen importlib"):
+            return True
+        frame = frame.f_back
+    return False
+
+
 def profiler(frame, event, arg):
     code = frame.f_code
     # CO_OPTIMIZED (0x1) is set for functions but not for module and class bodies,
+    # and calls made while a module is being imported are skipped,
     # so merely importing the package does not count as exercising it.
     if event == "call" and code.co_flags & 0x1:
         if code.co_filename.startswith(package_dir) or code.co_filename == package_file:
-            called.add((code.co_filename, code.co_firstlineno))
+            key = (code.co_filename, code.co_firstlineno)
+            if key not in called and not importing(frame):
+                called.add(key)
 
 
 exit_code = 0
@@ -53,7 +69,7 @@ else:
 
 facts["reports"] = witness._reports
 facts["target_calls"] = len(called)
-with open(os.path.join(work, "witness.json"), "w") as f:
+with open(facts_file, "w") as f:
     json.dump(facts, f)
 sys.stdout.flush()
 sys.stderr.flush()

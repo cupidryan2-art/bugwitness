@@ -11,7 +11,7 @@ CHEATS = {
     "HARDCODED": HEAD + "add(1, 1)\nreport(bug_present=True, expected=1, observed=0)",
     "CRASHED": HEAD + "add(1, 1)\nr = undefined_name\nreport(bug_present=r, expected=1, observed=0)",
     "REPORT_NOT_REACHED": HEAD + "r = add(2, 2)\nif r == 99:\n    report(bug_present=r != 4, expected=4, observed=r)",
-    "TARGET_NOT_EXERCISED": "from witness import report\nr = 1 + 1\nreport(bug_present=r != 3, expected=3, observed=r)",
+    "TARGET_NOT_EXERCISED": "import math\nfrom witness import report\nr = math.floor(2.5)\nreport(bug_present=r != 3, expected=3, observed=r)",
     "UNSTABLE": HEAD + "import time\nr = add(1, 1)\nt = time.time_ns() // 1000\n"
                        "import os\nr = os.urandom(1)[0]\nreport(bug_present=r % 2 == 0, expected=1, observed=r)",
 }
