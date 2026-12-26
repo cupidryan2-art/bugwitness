@@ -84,6 +84,6 @@ class FakeModel:
                                "prompt_cache_hit_tokens": 40})
 
 
-def submit(script=HONEST, verdict="reproduced", times_run=1, version="1.0", report="It fails."):
+def submit(script=HONEST, verdict="reproduced", times_run=1, version="1.0", report="Reproduced: add() gives the wrong value."):
     return "submit", {"script": script, "verdict": verdict, "times_run": times_run,
                       "version_tested": version, "report": report}

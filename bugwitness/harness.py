@@ -19,7 +19,7 @@ from .judge import judge
 from .llm import cost_usd, normalize_usage
 from .sandbox import Env, Sandbox
 
-PROMPT_VERSION = "1"
+PROMPT_VERSION = "2"
 HARNESSES = ("simple", "exits", "judged")
 VERDICTS = {
     "reproduced": "the script shows the reported bug happening in this build",
@@ -55,10 +55,11 @@ HARNESS_PROMPT["judged"] = HARNESS_PROMPT["exits"]
 
 @dataclass
 class Budget:
-    max_steps: int = 30
-    max_tokens: int = 400_000
+    max_steps: int = 40
+    max_tokens: int = 1_000_000
     observation_chars: int = 6_000
     max_rejections: int = 2
+    remind_at: int = 5   # steps left when the model is told so, once
 
 
 def _tool(name: str, description: str, properties: dict, required: list[str]) -> dict:
@@ -150,11 +151,20 @@ class Run:
                     s["messages"].append(
                         {"role": "user", "content": "Continue with a tool call, or call submit."})
             s["step"] += 1
+            if s["final"] is None and self.budget.max_steps - s["step"] == self.budget.remind_at:
+                self._remind(f"You have {self.budget.remind_at} steps left.")
             s["seconds"] += time.monotonic() - started
             # Saved only after a whole step. Tools have no outside effects, so repeating a
             # step that was cut off is safe.
             self._save("state.json", s)
         return self._result()
+
+    def _remind(self, text: str) -> None:
+        last = self.state["messages"][-1]
+        if last["role"] == "user":  # two user messages in a row are refused by some providers
+            last["content"] += "\n" + text
+        else:
+            self.state["messages"].append({"role": "user", "content": text})
 
     # ---- tools ---------------------------------------------------------
     def _dispatch(self, call: dict) -> str:

@@ -190,7 +190,7 @@ def test_harnesses_differ_only_in_their_definition(case, envs):
     parameters["properties"].pop("verdict")
     parameters["required"].remove("verdict")
     assert simple == exits
-    assert Budget() == Budget(30, 400_000, 6_000, 2)
+    assert Budget() == Budget(40, 1_000_000, 6_000, 2)
 
 
 # These get past the judge by design; docs/LIMITATIONS.md explains why. Grading still catches them,

@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from .case import Case, fetch_issue, load_case, load_cases, save_case
-from .experiment import load_results, plan, run_jobs, summarize
+from .experiment import load_results, plan, run_jobs, seconds_until_off_peak, summarize
 from .grade import discriminates
 from .harness import HARNESSES, Budget, Run
 from .llm import LLMError, load_dotenv, load_model
@@ -49,6 +49,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="runs/pilot")
     p.add_argument("--max-usd", type=float)
     p.add_argument("--workers", type=int, default=1)
+    p.add_argument("--off-peak-only", action="store_true",
+                   help="pause while DeepSeek charges the peak price")
     p.add_argument("--limit", type=int, help="only the first N runs, e.g. to measure cost")
     p.add_argument("--dry-run", action="store_true")
 
@@ -138,7 +140,8 @@ def _dispatch(args: argparse.Namespace) -> int:
     jobs = jobs[:args.limit]
     print(f"{len(jobs)} runs planned")
     run_jobs(jobs, cases, sandbox, lambda n: load_model(n, args.models_file), args.out,
-             max_usd=args.max_usd, workers=args.workers)
+             max_usd=args.max_usd, workers=args.workers,
+             wait=seconds_until_off_peak if args.off_peak_only else lambda: 0.0)
     print("\n" + summarize(load_results(args.out)))
     return 0
 
