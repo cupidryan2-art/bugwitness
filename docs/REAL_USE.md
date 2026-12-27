@@ -6,7 +6,8 @@
 
 - 试了 4 个 issue：3 个跑完，1 个连环境都装不上。
 - 跑完的 3 个都报告 `reproduced`。读完整 trace 后，3 个脚本都对应 issue 的**主要问题**。
-- 其中 2 个只覆盖了主要问题，issue 里附带的说法没有测，**报告里也没有说明没测**。维护者如果只看报告，会以为整个 issue 都确认了。
+- 其中 2 个脚本（mistune、python-sortedcontainers）又在上游**未合并的修复**上跑了一次，都改口为“没有 bug”。parse 的没有验证。
+- 其中 2 个（parse、python-sortedcontainers）只覆盖了主要问题，issue 里附带的说法没有测，**报告里也没有说明没测**。维护者如果只看报告，会以为整个 issue 都确认了。
 - 裁判 3 次都是一次通过，没有拒绝过。所以这里同样没有证据表明裁判有用。
 - trace 由 AI 阅读，还没有人复核。
 
@@ -18,7 +19,7 @@
 | [parse #318](https://github.com/r1chardj0n3s/parse/issues/318) | `f2cddeb` | 5 | 23,783 | $0.0041 | 主要问题对应，附带问题没测 |
 | [python-sortedcontainers #277](https://github.com/grantjenks/python-sortedcontainers/issues/277) | `3ac3586` | 4 | 13,524 | $0.0042 | 主要问题对应，另外两个说法没测 |
 
-合计 $0.0098，上限是 $0.5。版本是运行当天默认分支的最新 commit。issue 原文存在 `real_use/`。
+合计 $0.0098，上限是 $0.5。版本是运行当天默认分支的最新 commit。issue 原文和 agent 写的脚本（`repro.py`）存在 `real_use/`。
 
 ### mistune #586：空链接地址被改写后，标题变成了地址
 
@@ -43,6 +44,20 @@
 - 判断：主要问题对应，写法也合适。
 - 不足：issue 还说“超过上界时也会继续比较”和“范围外元素的比较异常会传出来”，两点都没有测，报告没有说明。
 
+## 在未合并的修复上再跑一次
+
+同一个脚本，在 Docker 里分别对当前版本和修复 PR 的代码运行：
+
+| issue | 修复代码 | 当前版本 | 修复 PR |
+|---|---|---|---|
+| mistune #586 | `9e9ed3d` | 有 bug | 没有 bug |
+| python-sortedcontainers #277 | `233b9a4` | 有 bug | 没有 bug |
+| parse #318 | 没有修复 PR | 没有结果 | 没有结果 |
+
+- 这两个 PR 还没有合并，不等于维护者认可的修复，所以只能算旁证。
+- python-sortedcontainers 漏测的两个说法，我另写脚本查了，在当前版本上都成立：上界为 1 时仍比较了 1000 次；范围外元素的比较异常会传出来。在修复 PR 上都消失了。
+- parse 原本想用自己写的临时补丁对照，但补丁副本已被删掉，程序在准备环境时就停了，脚本没有运行。
+
 ## 失败的 1 个
 
 [dateutil #1710](https://github.com/dateutil/dateutil/issues/1710) 是最先选中的 3 个之一，在安装阶段就失败了，没有调用模型，没有花费。
@@ -52,6 +67,6 @@
 ## 能说明什么，不能说明什么
 
 - 3 个 issue 都是我挑的，正文自带可以直接运行的例子，属于容易的一类。含糊的、缺少信息的 issue 没有试。
-- 这些 issue 没有合并的修复，所以没有“修复后版本”可以对照。脚本是否对应 issue，是读 trace 判断的，**没有在修好的版本上验证过它会改口**。
+- 这些 issue 没有合并的修复，所以没有正式的“修复后版本”。脚本是否对应 issue，主要靠读 trace 判断；2 个另有未合并修复的旁证，**parse #318 没有任何修好的版本验证过**。
 - mistune #586 和 python-sortedcontainers #277 当时各有一个未合并的修复 PR；parse #318 没有。
 - 模型在 sortedcontainers 的思考里写了 “This is a bug recreation benchmark.”，它仍然以为自己在被测试。
