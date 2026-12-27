@@ -4,7 +4,7 @@
 
 ## 硬规则
 
-- 只在本地 git commit，每个阶段单独提交。不建远程仓库，不 push，不在 GitHub 发任何内容。
+- 每个阶段单独 git commit。只有用户当次明确要求时才能 push、改变仓库可见性或在 GitHub 发内容。
 - 只能改动本目录。同级的其他项目一律不许修改。
 - 任何时候都不把 API key 显示在终端、日志、文档或回复里，不提交 `.env`。
 - 来自 issue 的脚本只在 Docker 沙箱里运行，不用 `--backend local`。

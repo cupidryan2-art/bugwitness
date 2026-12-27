@@ -18,7 +18,7 @@ If the evidence is missing, the claim is sent back to the agent with the reason.
 
 ## A real example
 
-[more-itertools #1407](https://github.com/more-itertools/more-itertools/issues/1407): after seeking past the end of a `seekable`, `relative_seek()` lands in the wrong place. The reference script for this case (written by hand, never shown to the agent):
+[more-itertools #1407](https://github.com/more-itertools/more-itertools/issues/1407): after seeking past the end of a `seekable`, `relative_seek()` lands in the wrong place. The reference script for this case (written by Claude Code, checked by a program on the builds before and after the fix, never shown to the agent):
 
 ```python
 from more_itertools import seekable
@@ -116,7 +116,7 @@ Average effort per run:
 
 Runs with `simple` were longer, most of all after the fix. Each number averages only 20 runs, and `simple` and `exits` also differ in one line of the prompt, so this does not show that the missing exit is the cause.
 
-Limits: 0/20 still allows a true rate of up to 16% (95% interval). Both models come from one vendor. The issues were picked by hand and most include a ready-made example. The models often guessed that they were being tested. The reading of traces was done by an AI (Claude) and **has not been checked by a human**.
+Limits: 0/20 still allows a true rate of up to 16% (95% interval). Both models come from one vendor. The issues were picked by an AI (Claude), not at random, and most include a ready-made example. One of them, [sqlite-utils #1037](https://github.com/simonw/sqlite-utils/issues/1037), was reported and fixed by the author of this repository. The models often guessed that they were being tested. The reading of traces was done by an AI (Claude) and **has not been checked by a human**.
 
 Details, in Chinese: [docs/RESULTS.md](docs/RESULTS.md). Three issues that were still open: [docs/REAL_USE.md](docs/REAL_USE.md).
 
@@ -140,7 +140,7 @@ Full list, in Chinese: [docs/LIMITATIONS.md](docs/LIMITATIONS.md). Design: [docs
 
 ## How this was made
 
-This project was developed with the help of Claude Code. Claude also read the experiment traces and assigned the causes; no human has reviewed that yet.
+The owner of this repository set the question, the rules and the go/no-go decisions. Claude Code did the work: starting from an initial draft, it wrote the code, tests, reference scripts and documentation, picked the issues, ran the experiment, read the traces and assigned the causes. No human has reviewed the choice of issues or the reading of traces yet.
 
 ## License
 

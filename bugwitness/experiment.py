@@ -188,7 +188,7 @@ def summarize(rows: list[dict]) -> str:
             f"| {_rate(silent, lambda r: r['silent_obstacle'])} | {tokens:,.0f} |")
     review = [r for r in rows if r["needs_human"]]
     if review:
-        lines += ["", f"## Read by hand ({len(review)})", ""]
+        lines += ["", f"## Needs reading ({len(review)})", ""]
         lines += [f"- `{r['dir']}` {r['case']} {r['variant']} {r['harness']} {r['model']}: "
                   f"{'; '.join(r['needs_human'])}" + (f" [{r['evidence']}]" if r["evidence"] else "")
                   for r in review]

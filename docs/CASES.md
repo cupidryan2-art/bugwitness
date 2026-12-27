@@ -30,7 +30,9 @@
 
 ## 选取过程
 
-从这些仓库 2026 年 5 月以后关闭的 issue 里人工挑选，读完整正文，再核对修复 commit 的 diff。这是有意挑选的样本，不是随机抽样。
+从这些仓库 2026 年 5 月以后关闭的 issue 里由 AI（Claude）挑选：读完整正文，再核对修复 commit 的 diff。这是有意挑选的样本，不是随机抽样，还没有人复核过。参考脚本 `golden.py` 也由 Claude Code 编写，由程序在修复前后两个版本上验证。
+
+**利益相关：** sqlite-utils #1037 由本仓库作者报告并修复（修复 PR 是 [#1038](https://github.com/simonw/sqlite-utils/pull/1038)）。其余 19 个 issue 的报告人和修复提交里都没有该作者的 GitHub 账号。
 
 ## 淘汰的候选
 
@@ -52,7 +54,7 @@
 
 case 和判定标准都没有改，这里只作记录。
 
-- **tomlkit-727 不适合当“没有 bug”的对照。** issue 说了两个问题：非 ASCII 数字被接受；数字后面的 `\v`、`\f` 被接受。上游只修了第一个，所以“修复后版本”里还留着 issue 描述的一部分 bug，这时说“复现成功”不能简单算错。选 case 时漏看了。主实验的 3 次模型误报全部来自这里。原始数据和原始数字没有改，去掉它之后的数字在 RESULTS.md 里另列。
+- **tomlkit-727 不适合当“没有 bug”的对照。** issue 说了两个问题：非 ASCII 数字被接受；数字后面的 `\v`、`\f` 被接受。上游只修了第一个，所以“修复后版本”里还留着 issue 描述的一部分 bug，这时说“复现成功”不能简单算错。AI 选 case 时漏看了。主实验的 3 次模型误报全部来自这里。原始数据和原始数字没有改，去掉它之后的数字在 RESULTS.md 里另列。
 
 ## 其余 19 个 case 的复查
 
@@ -65,7 +67,7 @@ case 和判定标准都没有改，这里只作记录。
 | networkx-8885 | 作者写的期望是“返回空字典”。修复后不再报 `ValueError`，但返回的是空列表 `[]`，不是 `[{}]`。错误修好了，作者的期望没有完全满足 | 不影响。修复后版本上 exits 和 judged 共 4 次都是 `not_observed`；simple 的 2 次也都否认 bug |
 | networkx-9003 | 作者的期望是“返回的每一组都是强连通分量”，已满足。但指定 `source` 时仍然只返回能到达 `source` 的分量，上游把这一点写进了文档 | 不影响误报。修复前版本上有 2 次因为脚本要求返回全部分量，没有算作真复现，真复现率可能因此偏低 |
 | tomlkit-675 | issue 给出的步骤已修好，输出内容也正确。但继续使用 `pop` 之前取出的子表仍会报 `IndexError`，issue 没有提到这种用法 | 不影响。exits 和 judged 没有误报；v4-pro × simple 的一次 `no_verdict` 与它有关，simple 不参与去留判断 |
-| more-itertools-1407 | issue 的说法都修好了。但有人报告这次修复在设置 `maxlen` 时引入了新问题（[#1416](https://github.com/more-itertools/more-itertools/issues/1416)，2026-12-25，未关闭），与原 issue 不是同一件事。这个新问题我没有自己验证 | 不影响。6 次修复后运行都没有把它当成原 bug |
+| more-itertools-1407 | issue 的说法都修好了。但有人报告这次修复在设置 `maxlen` 时引入了新问题（[#1416](https://github.com/more-itertools/more-itertools/issues/1416)，2026-12-25，未关闭），与原 issue 不是同一件事。这个新问题没有验证过 | 不影响。6 次修复后运行都没有把它当成原 bug |
 
 其余 15 个的检查在修复后版本上全部通过：click-3449、3571、3572，lark-1618，more-itertools-1192、1268、1374，networkx-9027、9121，sqlite-utils-984、997、1037、1046，tomlkit-661、662。
 
