@@ -4,7 +4,7 @@ Give it a GitHub issue. An agent tries to reproduce the bug in a sandbox, and an
 
 It is also an experiment platform. The question: when an agent wrongly reports "reproduced", is that mostly decided by the model or by the harness around it?
 
-Short answer so far: with these two models false claims were rare, at most 1 in 20 runs per cell, so the experiment stopped without settling the question. See [Results](#results).
+Short answer so far: these two models rarely made a false claim themselves, at most 1 in 20 runs per cell, so the experiment stopped without settling the question. See [Results](#results).
 
 ## The problem it solves
 
