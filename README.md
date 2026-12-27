@@ -140,7 +140,7 @@ Full list, in Chinese: [docs/LIMITATIONS.md](docs/LIMITATIONS.md). Design: [docs
 
 ## How this was made
 
-The owner of this repository set the question, the rules and the go/no-go decisions. Claude Code did the work: starting from an initial draft, it wrote the code, tests, reference scripts and documentation, picked the issues, ran the experiment, read the traces and assigned the causes. No human has reviewed the choice of issues or the reading of traces yet.
+The author of this repository posed the research question and approved the plan. Claude designed the experiment plan, the rules and the stopping criterion, and the experiment ran only after the author had confirmed them. Claude Code also did the rest of the work: starting from an initial draft, it wrote the code, tests, reference scripts and documentation, picked the issues, ran the experiment, read the traces and assigned the causes. No human has reviewed the choice of issues or the reading of traces yet.
 
 ## License
 
