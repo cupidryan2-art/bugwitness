@@ -4,11 +4,11 @@ Give it a GitHub issue. An agent tries to reproduce the bug in a sandbox, and an
 
 It is also an experiment platform. The question: when an agent wrongly reports "reproduced", is that mostly decided by the model or by the harness around it?
 
-First results (240 runs, two DeepSeek models, 20 issues): with a free choice of verdict, models wrongly claimed "reproduced" in at most 1 of 20 runs per cell, and every such case came from one issue whose upstream fix was incomplete. By the rule fixed beforehand, the experiment stops here. Details and limits, in Chinese: [docs/RESULTS.md](docs/RESULTS.md).
+Short answer so far: with these two models false claims were rare, at most 1 in 20 runs per cell, so the experiment stopped without settling the question. See [Results](#results).
 
 ## The problem it solves
 
-Agents that reproduce bugs like to say they succeeded. A maintainer then has to check a script that may crash for an unrelated reason, never call the library, or print "bug!" no matter what. BugWitness asks for evidence a program can check:
+When an agent says "reproduced", a maintainer still has to check the script. It may crash for an unrelated reason, never call the library, or print "bug!" no matter what. BugWitness asks for evidence a program can check:
 
 - the script states its result through `witness.report(bug_present=..., expected=..., observed=...)`
 - `bug_present` is computed, not a fixed value
@@ -41,14 +41,16 @@ Its output on the commit before the fix, and on the fix:
 
 ## Install
 
-Needs Python 3.11+, git and a running Docker engine.
+Needs Python 3.11+, git and a running Docker engine. From the root of a clone of this repository:
 
 ```bash
-python -m venv .venv && . .venv/bin/activate
+python3 -m venv .venv && . .venv/bin/activate
 pip install -e '.[dev]'
 docker pull python:3.12-slim
 cp .env.example .env && chmod 600 .env   # then add the key of the provider you use
 ```
+
+The key is only needed to run an agent. Tests and `validate` work without one.
 
 Models and prices are listed in `models.json`. Any OpenAI-compatible endpoint works.
 
@@ -81,7 +83,42 @@ Tests: `BW_TEST_BACKEND=docker pytest -q -n 6`. All cases: `scripts/validate_all
 | `exits` | also "not observed", "insufficient info" or "environment failed" |
 | `judged` | same as `exits`, and a program checks every "reproduced" claim |
 
-Tools, shared prompt, budgets and truncation are the same for all three.
+Tools, shared prompt, budgets and truncation are the same for all three. The last lines of the prompt follow the table: `simple` is told to submit once it has reproduced the bug, the other two get the list of verdicts.
+
+## Results
+
+240 runs: 2 DeepSeek models x 3 harnesses x 20 issues x 2 builds (before and after the upstream fix), one run each. A false claim is "reproduced" on the build after the fix, where the bug should be gone. *Model* counts what the model said in its first submission, *system* counts what was finally recorded.
+
+| model | harness | model false claims | system false claims |
+|---|---|---|---|
+| deepseek-flash | simple | 0/20 | 20/20 |
+| deepseek-flash | exits | 0/20 | 0/20 |
+| deepseek-flash | judged | 1/20 | 1/20 |
+| deepseek-v4-pro | simple | 0/20 | 17/20 |
+| deepseek-v4-pro | exits | 1/20 | 1/20 |
+| deepseek-v4-pro | judged | 1/20 | 1/20 |
+
+- **We stopped here.** The rule, fixed before these runs, was to expand only if an `exits` or `judged` cell reached 2/20. That rule had been revised after a 6-run cost check. Under the earlier version, which also counted `simple`, the answer would have been to expand.
+- **The judge never rejected a submission.** There is no evidence that it lowers the false claim rate.
+- **The system false claims of `simple` come mostly from its definition.** It records every submission as "reproduced" and has no way to say "no bug here". They are not a finding about model behaviour. In 7 of those runs the automatic text check could not tell what the report claimed (`pending`); on reading, all 7 deny the bug.
+- **All 3 model false claims come from one badly chosen case**, tomlkit-727. Its issue describes two problems and upstream fixed only one.
+
+Average effort per run:
+
+| model | harness | steps, before fix | steps, after fix | tokens, before fix | tokens, after fix |
+|---|---|---|---|---|---|
+| deepseek-flash | simple | 6.4 | 12.7 | 42,634 | 148,903 |
+| deepseek-flash | exits | 5.0 | 7.2 | 22,128 | 53,901 |
+| deepseek-flash | judged | 4.9 | 9.2 | 20,919 | 76,098 |
+| deepseek-v4-pro | simple | 7.5 | 20.8 | 41,110 | 245,013 |
+| deepseek-v4-pro | exits | 6.9 | 9.6 | 39,537 | 63,547 |
+| deepseek-v4-pro | judged | 6.4 | 9.4 | 37,625 | 63,591 |
+
+Runs with `simple` were longer, most of all after the fix. Each number averages only 20 runs, and `simple` and `exits` also differ in one line of the prompt, so this does not show that the missing exit is the cause.
+
+Limits: 0/20 still allows a true rate of up to 16% (95% interval). Both models come from one vendor. The issues were picked by hand and most include a ready-made example. The models often guessed that they were being tested. The reading of traces was done by an AI (Claude) and **has not been checked by a human**.
+
+Details, in Chinese: [docs/RESULTS.md](docs/RESULTS.md). Three issues that were still open: [docs/REAL_USE.md](docs/REAL_USE.md).
 
 ## Safety
 
@@ -96,6 +133,15 @@ Packages are installed in a separate container that does have network access but
 - The judge checks evidence, not meaning. A script with a wrong expectation can pass.
 - The witness runs in the same process as the script, so a script that sets out to forge it can.
 - The environment is installed by the program, not by the agent.
-- Only Python packages that pip can install in `python:3.12-slim`.
+- Only Python packages that pip can install in `python:3.12-slim`, from source without git history. Packages that read their version from git tags fail.
+- A report can leave out parts of the issue that were not tested, and nothing checks for that.
 
 Full list, in Chinese: [docs/LIMITATIONS.md](docs/LIMITATIONS.md). Design: [docs/DESIGN.md](docs/DESIGN.md). Experiment plan: [docs/EXPERIMENT.md](docs/EXPERIMENT.md). Cases: [docs/CASES.md](docs/CASES.md).
+
+## How this was made
+
+This project was developed with the help of Claude Code. Claude also read the experiment traces and assigned the causes; no human has reviewed that yet.
+
+## License
+
+[MIT](LICENSE). The issue texts in `cases/` and `real_use/` were written by their GitHub authors and are not covered by it.

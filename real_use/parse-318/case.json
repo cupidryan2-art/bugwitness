@@ -1,0 +1,13 @@
+{
+  "id": "parse-318",
+  "repo": "https://github.com/r1chardj0n3s/parse.git",
+  "package": "parse",
+  "distribution": "parse",
+  "title": "{:e} does not parse scientific notation without a decimal point (e.g. `1e5`)",
+  "body": "## What happened?\n\nThe `e` type fails to parse exponent notation when the mantissa has no decimal point. `1e5`, `1e-10` and `1E5` all return `None`, while `1.5e5` parses fine and the `g` type parses `1e5` fine.\n\n## Steps to reproduce\n\nWith parse at commit `490e86cd149d4893e21c5b8f5877adb4acf0797e`, Python 3.12:\n\n```python\nimport parse\n\nparse.parse(\"{:e}\", \"1e5\")      # -> None\nparse.parse(\"{:e}\", \"1e-10\")    # -> None\nparse.parse(\"{:e}\", \"1E5\")      # -> None\nparse.parse(\"{:e}\", \"-2e+3\")    # -> None\nparse.parse(\"{:e}\", \"1.5e5\")    # -> <Result (150000.0,)>\nparse.parse(\"{:g}\", \"1e5\")      # -> <Result (100000.0,)>\nparse.search(\"temp={:e}\", \"temp=1e5\")  # -> None\n```\n\n## Expected behavior\n\n`{:e}` should parse these, since the README defines `e` as floating-point numbers with exponent, and `float(\"1e5\") == 100000.0`. The `g` type already accepts `1e5`.\n\n## Actual behavior\n\nEvery exponent form whose mantissa lacks a decimal point returns `None`, including `12e0`, `0e0` and `+1e5`. Only forms with a decimal point in the mantissa, such as `1.5e5` and `1.1e-10`, parse.\n\nA related case: the grouping option does not work for `f`/`e` either. `parse.parse(\"{:,d}\", \"1,000\")` works, but `parse.parse(\"{:,f}\", \"1,000.5\")` and `parse.parse(\"{:,e}\", \"1,000e5\")` both return `None`.\n\n## Environment\n\nparse at commit `490e86cd149d4893e21c5b8f5877adb4acf0797e` (`parse/__init__.py`), Python 3.12.3, Linux.",
+  "buggy_ref": "f2cddeb909f09fae7b9c5680339fee648a87b2ef",
+  "fixed_ref": null,
+  "issue_url": "https://github.com/r1chardj0n3s/parse/issues/318",
+  "issue_created_at": "2026-12-18T01:40:32Z",
+  "body_source": "github-api"
+}

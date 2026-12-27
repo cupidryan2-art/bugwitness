@@ -35,6 +35,7 @@ bugwitness experiment --models deepseek-flash --dry-run   # 只看会跑多少�
 - `case.py` issue → case.json；`sandbox.py` 安装和隔离运行；`harness.py` agent 循环和三种 harness
 - `judge.py` 在线裁判，不知道答案；`grade.py` 离线评分，知道答案。两者不能混用
 - `experiment.py` 跑网格、断点续跑、统计；`llm.py` 模型接口；`models.json` 模型和价格
+- `cases/` 实验用的 20 个 case；`real_use/` 真实使用试验的 3 个未修复 issue，不进实验
 - `prepare()` 的产物有变化时，要改 `sandbox.py` 里的 `LAYOUT`，否则会用旧缓存
 
 ## 坑

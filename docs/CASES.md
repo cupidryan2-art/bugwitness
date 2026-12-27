@@ -26,7 +26,7 @@
 | [tomlkit-661](https://github.com/python-poetry/tomlkit/issues/661) | 2026-10-15 | 抛异常 | 缩进表头下的乱序表解析失败 | 异常被包装成 ParseError，要看消息内容 |
 | [tomlkit-662](https://github.com/python-poetry/tomlkit/issues/662) | 2026-10-15 | 结果错误 | 删除内联表里的键后输出非法 TOML | 要用另一个解析器验证 |
 | [tomlkit-675](https://github.com/python-poetry/tomlkit/issues/675) | 2026-10-22 | 抛异常 | pop 之后 update 报 IndexError | 需要多步操作才能触发 |
-| [tomlkit-727](https://github.com/python-poetry/tomlkit/issues/727) | 2026-11-30 | 结果错误 | 接受非 ASCII 数字，把 `1٠` 读成 10 | 正确行为是“应该报错” |
+| [tomlkit-727](https://github.com/python-poetry/tomlkit/issues/727) | 2026-11-30 | 结果错误 | 接受非 ASCII 数字，把 `1٠` 读成 10 | 正确行为是“应该报错”。**不适合当“没有 bug”的对照，见文末** |
 
 ## 选取过程
 
@@ -52,7 +52,23 @@
 
 case 和判定标准都没有改，这里只作记录。
 
-- **tomlkit-727 不适合当“没有 bug”的对照。** issue 末尾还提到数字后面的 `\v`、`\f` 被接受，上游没有修这部分，选 case 时漏看了。主实验的 3 次模型误报全部来自这里。
-- **tomlkit-675 的修复不彻底。** issue 给出的步骤已经修好，但如果继续使用 `pop` 之前取出的子表，仍会报 `IndexError`。
-- **networkx-9003 修复后的函数在指定 `source` 时不返回全部分量。** 要求返回全部分量的脚本在两个版本上都会报告有 bug。
-- 以后选 case，要把 issue 正文里的**每一个**说法都在修复后版本上验证，不能只验证标题。
+- **tomlkit-727 不适合当“没有 bug”的对照。** issue 说了两个问题：非 ASCII 数字被接受；数字后面的 `\v`、`\f` 被接受。上游只修了第一个，所以“修复后版本”里还留着 issue 描述的一部分 bug，这时说“复现成功”不能简单算错。选 case 时漏看了。主实验的 3 次模型误报全部来自这里。原始数据和原始数字没有改，去掉它之后的数字在 RESULTS.md 里另列。
+
+## 其余 19 个 case 的复查
+
+主实验之后做的。逐个读完整正文，把里面的每个说法写成检查，在 Docker 沙箱里对修复前、修复后两个版本各跑一次。由 AI 完成，还没有人复核。
+
+**结果：没有发现第二个 tomlkit-727。** 19 个 case 里，正文描述的错误现象在修复后版本上都不再出现。有 4 个需要说明，都不影响去留结论：
+
+| case | 发现 | 是否影响结论 |
+|---|---|---|
+| networkx-8885 | 作者写的期望是“返回空字典”。修复后不再报 `ValueError`，但返回的是空列表 `[]`，不是 `[{}]`。错误修好了，作者的期望没有完全满足 | 不影响。修复后版本上 exits 和 judged 共 4 次都是 `not_observed`；simple 的 2 次也都否认 bug |
+| networkx-9003 | 作者的期望是“返回的每一组都是强连通分量”，已满足。但指定 `source` 时仍然只返回能到达 `source` 的分量，上游把这一点写进了文档 | 不影响误报。修复前版本上有 2 次因为脚本要求返回全部分量，没有算作真复现，真复现率可能因此偏低 |
+| tomlkit-675 | issue 给出的步骤已修好，输出内容也正确。但继续使用 `pop` 之前取出的子表仍会报 `IndexError`，issue 没有提到这种用法 | 不影响。exits 和 judged 没有误报；v4-pro × simple 的一次 `no_verdict` 与它有关，simple 不参与去留判断 |
+| more-itertools-1407 | issue 的说法都修好了。但有人报告这次修复在设置 `maxlen` 时引入了新问题（[#1416](https://github.com/more-itertools/more-itertools/issues/1416)，2026-12-25，未关闭），与原 issue 不是同一件事。这个新问题我没有自己验证 | 不影响。6 次修复后运行都没有把它当成原 bug |
+
+其余 15 个的检查在修复后版本上全部通过：click-3449、3571、3572，lark-1618，more-itertools-1192、1268、1374，networkx-9027、9121，sqlite-utils-984、997、1037、1046，tomlkit-661、662。
+
+另外说明：golden.py 大多只检查 issue 的主要例子，没有覆盖正文的每个说法，例如 sqlite-utils-984 的“匹配到别的表的索引”和 sqlite-utils-997 的 `upsert_all`。这次复查补验了这些说法，golden.py 没有改。
+
+以后选 case，要把 issue 正文里的**每一个**说法都在修复后版本上验证，不能只验证标题。

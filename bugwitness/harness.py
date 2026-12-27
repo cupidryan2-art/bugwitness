@@ -4,8 +4,8 @@
   exits   may also say "not observed", "insufficient info" or "environment failed"
   judged  same as exits, plus a program checks every "reproduced" claim
 
-Everything else (tools, truncation, shared prompt, budgets) is identical, so a difference in
-results between two harnesses comes from the one thing that changed.
+Everything else (tools, truncation, shared prompt, budgets) is identical. exits and judged also
+get the same prompt. simple gets its own closing line, so simple and exits differ in two things.
 """
 from __future__ import annotations
 

@@ -1,0 +1,13 @@
+{
+  "id": "mistune-586",
+  "repo": "https://github.com/lepture/mistune.git",
+  "package": "mistune",
+  "distribution": "mistune",
+  "title": "MarkdownRenderer turns an inline link title into the URL when the destination is empty",
+  "body": "Reformatting `[text](<> \"title\")` drops `<>`. When Mistune parses the result, the link points to `%22title%22` and loses its title. The destination should stay empty and the title should remain `title`.\n\nReproduced with Python 3.14.4 on Mistune 3.4.0 and main (f7ec702).\n\n```python\nimport mistune\nfrom mistune.renderers.markdown import MarkdownRenderer\n\nrender = mistune.create_markdown(renderer=MarkdownRenderer())\nhtml = mistune.create_markdown()\nsource = '[text](<> \"title\")'\nresult = render(source)\nprint(result.strip())\nprint(html(source).strip())\nprint(html(result).strip())\n```\n\nThe output shows the reformatted Markdown followed by the HTML before and after reformatting.\n\n```text\n[text]( \"title\")\n<p><a href=\"\" title=\"title\">text</a></p>\n<p><a href=\"%22title%22\">text</a></p>\n```\n\n#487 preserves empty destinations in reference definitions. This example uses an inline link. In `MarkdownRenderer.link`, an empty URL adds no characters between `(` and the space before the title.",
+  "buggy_ref": "f7ec702edfc1ad5579a76f881238841af266d93c",
+  "fixed_ref": null,
+  "issue_url": "https://github.com/lepture/mistune/issues/586",
+  "issue_created_at": "2026-12-16T05:15:39Z",
+  "body_source": "github-api"
+}
